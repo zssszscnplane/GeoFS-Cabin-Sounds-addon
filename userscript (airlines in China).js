@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         GeoFS-Cabin-Sounds-addon
 // @namespace    http://tampermonkey.net/
-// @version      1.1
+// @version      1.2
 // @description  none
 // @author       Bilibili-我是小猪05 Xiaohongshu-起飞吧！凤凰牌飞机！ Github-zssszscnplane
 // @match        https://www.geo-fs.com/geofs.php*
@@ -22,6 +22,17 @@
     // 每个声音配多个镜像源，加载失败时自动切换到下一个，避免单个源被墙导致无法播放
     function presetUrls(fileName, encodedName) {
         var base = 'Sounds%20of%20airlines%20in%20China/' + encodedName;
+        return [
+            'https://cdn.jsdelivr.net/gh/zssszscnplane/GeoFS-Cabin-Sounds-addon@main/' + base,
+            'https://raw.githubusercontent.com/zssszscnplane/GeoFS-Cabin-Sounds-addon/main/' + base,
+            'https://gh-proxy.com/https://raw.githubusercontent.com/zssszscnplane/GeoFS-Cabin-Sounds-addon/main/' + base,
+            'https://ghproxy.net/https://raw.githubusercontent.com/zssszscnplane/GeoFS-Cabin-Sounds-addon/main/' + base
+        ];
+    }
+
+    // Music 文件夹的镜像源工具
+    function musicUrls(encodedName) {
+        var base = 'Sounds%20of%20airlines%20in%20China/Music/' + encodedName;
         return [
             'https://cdn.jsdelivr.net/gh/zssszscnplane/GeoFS-Cabin-Sounds-addon@main/' + base,
             'https://raw.githubusercontent.com/zssszscnplane/GeoFS-Cabin-Sounds-addon/main/' + base,
@@ -51,9 +62,20 @@
         { name: '备降道歉',   enName: 'Diversion Apology',        urls: presetUrls('备降道歉', '%E5%A4%87%E9%99%8D%E9%81%93%E6%AD%89.mp3') }
     ];
 
+    // Music 文件夹里的预设音乐
+    var presetMusic = [
+        { name: 'Moonglow (南航)', enName: 'Moonglow (China Southern)', urls: musicUrls('Moonglow%20(%E5%8D%97%E8%88%AA).mp3') },
+        { name: '玉兰赋 (东航)',   enName: 'Magnolia Ode (China Eastern)', urls: musicUrls('%E7%8E%89%E5%85%B0%E8%B5%8B(%E4%B8%9C%E8%88%AA).mp3') },
+        { name: '远方的远方 (国航)',   enName: 'Far beyond the horizon (Air China)', urls: musicUrls('%E8%BF%9C%E6%96%B9%E7%9A%84%E8%BF%9C%E6%96%B9(%E5%9B%BD%E8%88%AA).mp3') }
+
+    ];
+
     // 预设音频的双语名称映射：key 为中文名（audioCache 的 key），value 为 {zh, en}
     var presetNameMap = {};
     presetSounds.forEach(function(item) {
+        presetNameMap[item.name] = { zh: item.name, en: item.enName };
+    });
+    presetMusic.forEach(function(item) {
         presetNameMap[item.name] = { zh: item.name, en: item.enName };
     });
 
@@ -70,7 +92,9 @@
             'fileTooBig': '文件过大（最大 200MB）',
             'fileInvalid': '仅支持 .mp3 文件',
             'viewAuthor': '查看作者',
-            'language': '语言'
+            'language': '语言',
+            'broadcast': '广播',
+            'music': '音乐'
         },
         'English': {
             'title': 'GeoFS Cabin Sounds Addon',
@@ -82,7 +106,9 @@
             'fileTooBig': 'File too large (max 200MB)',
             'fileInvalid': 'Only .mp3 files supported',
             'viewAuthor': 'View Author',
-            'language': 'Language'
+            'language': 'Language',
+            'broadcast': 'Broadcast',
+            'music': 'Music'
         }
     };
 
@@ -189,7 +215,6 @@
             align-items: flex-start;
             margin-bottom: 14px;
             padding-bottom: 14px;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.15);
         }
         #language-button {
             background: rgba(56, 189, 248, 0.1);
@@ -273,8 +298,38 @@
             box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
         }
 
+        /* 广播 / 音乐 切换按钮 */
+        .gc-tab-bar {
+            display: flex;
+            gap: 8px;
+            margin: 0 0 0 0;
+        }
+        .gc-tab-btn {
+            flex: 1;
+            padding: 9px 12px;
+            background: rgba(30, 41, 59, 0.6);
+            color: #94a3b8;
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .gc-tab-btn:hover {
+            color: #38bdf8;
+            border-color: rgba(56, 189, 248, 0.4);
+            background: rgba(56, 189, 248, 0.08);
+        }
+        .gc-tab-btn.gc-tab-active {
+            background: linear-gradient(135deg, #38bdf8, #818cf8);
+            color: #0f172a;
+            font-weight: 700;
+            border-color: transparent;
+        }
+
         /* 声音列表 */
-        #sound-list {
+        #sound-list, #music-list {
             display: flex;
             flex-direction: column;
             gap: 8px;
@@ -538,10 +593,54 @@
     });
     soundMenu.appendChild(volumeSlider);
 
-    // ========== 声音列表 ==========
+    // ========== 广播 / 音乐 切换按钮（音量下方） ==========
+    var tabBar = document.createElement('div');
+    tabBar.className = 'gc-tab-bar';
+    soundMenu.appendChild(tabBar);
+
+    var broadcastTab = document.createElement('button');
+    broadcastTab.className = 'gc-tab-btn gc-tab-active';
+    tabBar.appendChild(broadcastTab);
+
+    var musicTab = document.createElement('button');
+    musicTab.className = 'gc-tab-btn';
+    tabBar.appendChild(musicTab);
+
+    // ========== 广播列表（默认显示） ==========
+    var soundSection = document.createElement('div');
+    soundSection.className = 'gc-upload-section';
+    soundMenu.appendChild(soundSection);
+
     var soundList = document.createElement('div');
     soundList.id = 'sound-list';
-    soundMenu.appendChild(soundList);
+    soundSection.appendChild(soundList);
+
+    // ========== 音乐列表（默认隐藏） ==========
+    var musicSection = document.createElement('div');
+    musicSection.className = 'gc-upload-section';
+    musicSection.style.display = 'none';
+    soundMenu.appendChild(musicSection);
+
+    var musicList = document.createElement('div');
+    musicList.id = 'music-list';
+    musicSection.appendChild(musicList);
+
+    function switchTab(tab) {
+        if (tab === 'broadcast') {
+            soundSection.style.display = '';
+            musicSection.style.display = 'none';
+            broadcastTab.classList.add('gc-tab-active');
+            musicTab.classList.remove('gc-tab-active');
+        } else {
+            soundSection.style.display = 'none';
+            musicSection.style.display = '';
+            musicTab.classList.add('gc-tab-active');
+            broadcastTab.classList.remove('gc-tab-active');
+        }
+    }
+
+    broadcastTab.addEventListener('click', function() { switchTab('broadcast'); });
+    musicTab.addEventListener('click', function() { switchTab('music'); });
 
     // ========== 上传区域 ==========
     var fileUploadSection = document.createElement('div');
@@ -568,7 +667,7 @@
         var files = e.target.files;
         if (files.length > 0) {
             var file = files[0];
-            if (file.size > 10 * 1024 * 1024) { // 10MB限制，原注释写的200MB，代码判断是10MB
+            if (file.size > 10 * 1024 * 1024) { // 10MB限制
                 alert(languageMap[currentLanguage]['fileTooBig']);
                 return;
             }
@@ -648,6 +747,8 @@
         browseButton.textContent = lang.browseFile;
         uploadButton.textContent = lang.upload;
         visitAuthorTitle.textContent = lang.viewAuthor;
+        broadcastTab.textContent = lang.broadcast;
+        musicTab.textContent = lang.music;
     }
 
     function setVolume(volume) {
@@ -674,6 +775,13 @@
 
     function loadPresetSounds() {
         presetSounds.forEach(function(item) {
+            var audio = new Audio();
+            audio.preload = 'auto';
+            audio.volume = volumeSlider.value;
+            audioCache[item.name] = audio;
+            tryNextSource(audio, item.urls, 0, item.name);
+        });
+        presetMusic.forEach(function(item) {
             var audio = new Audio();
             audio.preload = 'auto';
             audio.volume = volumeSlider.value;
@@ -766,14 +874,22 @@
     }
 
     function generateButtons() {
+        // 广播列表
         soundList.innerHTML = '';
         sounds.forEach(function(sound) {
             soundList.appendChild(buildSoundCard(sound));
         });
         Object.keys(audioCache).forEach(function(sound) {
-            if (!sounds.includes(sound)) {
+            var isMusic = presetMusic.some(function(m) { return m.name === sound; });
+            if (!sounds.includes(sound) && !isMusic) {
                 soundList.appendChild(buildSoundCard(sound));
             }
+        });
+
+        // 音乐列表
+        musicList.innerHTML = '';
+        presetMusic.forEach(function(item) {
+            musicList.appendChild(buildSoundCard(item.name));
         });
     }
 
@@ -792,7 +908,7 @@
     visitAuthorSection.appendChild(linksRow);
 
     var bilibiliLink = document.createElement('img');
-    bilibiliLink.src = 'https://i.ibb.co/qYjthzdj/Bilibili-Link.png';
+    bilibiliLink.src = 'https://i.ibb.co/WBXZKn9/bl.png';
     bilibiliLink.alt = 'Bilibili Link';
     bilibiliLink.className = 'gc-author-icon';
     bilibiliLink.addEventListener('click', function() {
@@ -822,6 +938,7 @@
     loadPresetSounds();
     generateButtons();
     updateUIText();
+    switchTab('broadcast');   // 默认显示广播
 
     soundButton.addEventListener('click', function(event) {
         event.preventDefault();
