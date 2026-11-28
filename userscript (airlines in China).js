@@ -792,7 +792,7 @@
     visitAuthorSection.appendChild(linksRow);
 
     var bilibiliLink = document.createElement('img');
-    bilibiliLink.src = 'https://i.ibb.co/WBXZKn9/bl.png';
+    bilibiliLink.src = 'https://i.ibb.co/qYjthzdj/Bilibili-Link.png';
     bilibiliLink.alt = 'Bilibili Link';
     bilibiliLink.className = 'gc-author-icon';
     bilibiliLink.addEventListener('click', function() {
